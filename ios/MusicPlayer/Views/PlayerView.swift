@@ -1,75 +1,120 @@
 import SwiftUI
 
 struct PlayerView: View {
-    @EnvironmentObject var store: Store
-    @State private var progress: Double = 0
+    @EnvironmentObject var player: PlayerEngine
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-        VStack(spacing: 20) {
-            if let t = store.currentTrack {
-                RoundedRectangle(cornerRadius: 30)
-                    .fill(coverGradient(t.cover))
-                    .frame(width: 250, height: 250)
-                    .overlay(Image(systemName: "music.note").font(.system(size: 80)).foregroundColor(.white))
-                    .shadow(radius: 25)
+        ZStack(alignment: .top) {
+            T.bg.ignoresSafeArea()
 
-                VStack(spacing: 4) {
-                    Text(t.titleCn).font(.system(size: 21, weight: .bold))
-                    Text("\(store.composer(id: t.composerId)?.name ?? "—") · \(t.genre ?? "—") · \(t.period ?? "—")")
-                        .font(.system(size: 13)).foregroundColor(.sub)
-                }
-
-                Button {
-                    store.toggleFav(t.id)
-                } label: {
-                    Image(systemName: "heart.fill")
-                        .foregroundColor(store.favorites.contains(t.id) ? .favorite : .sub)
-                }
-
-                VStack(spacing: 8) {
-                    Slider(value: $progress, in: 0...1)
-                    HStack {
-                        Text(formatDuration(Int(progress * Double(t.durationSeconds ?? 0)))).font(.system(size: 11)).foregroundColor(.sub)
-                        Spacer()
-                        Text(formatDuration(t.durationSeconds)).font(.system(size: 11)).foregroundColor(.sub)
+            VStack(spacing: 22) {
+                // 顶部关闭
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(T.ink)
                     }
-                }.padding(.horizontal, 26)
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
 
-                HStack(spacing: 28) {
-                    Image(systemName: "shuffle").foregroundColor(.sub)
-                    Button { step(-1) } label: { Image(systemName: "backward.fill").font(.system(size: 26)) }
-                    Button { store.togglePlay() } label: {
-                        ZStack {
-                            Circle().fill(Color.ink).frame(width: 64, height: 64)
-                            Image(systemName: store.isPlaying ? "pause.fill" : "play.fill")
-                                .foregroundColor(.white).font(.system(size: 28))
+                if let t = player.current {
+                    CoverArt(seed: t.seed, url: t.cover, card: t.cover, size: 260, radius: 26)
+                        .padding(.horizontal, 32)
+
+                    VStack(spacing: 6) {
+                        Text(t.title)
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundColor(T.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.center)
+                        Text(t.composer ?? t.artist)
+                            .font(.system(size: 13))
+                            .foregroundColor(T.ink2)
+                    }
+                    .padding(.horizontal, 24)
+
+                    // 进度
+                    VStack(spacing: 6) {
+                        Slider(value: Binding(
+                            get: { player.progress },
+                            set: { player.seek(fraction: player.duration > 0 ? $0 / player.duration : 0) }
+                        ), in: 0...max(player.duration, 1))
+                        .tint(T.blue)
+                        HStack {
+                            Text(fmtTime(player.progress))
+                            Spacer()
+                            Text(fmtTime(player.duration))
                         }
+                        .font(.system(size: 11.5))
+                        .foregroundColor(T.ink2)
                     }
-                    Button { step(1) } label: { Image(systemName: "forward.fill").font(.system(size: 26)) }
-                    Image(systemName: "repeat").foregroundColor(.sub)
+                    .padding(.horizontal, 24)
+
+                    // 控制
+                    HStack(spacing: 34) {
+                        Button { player.setShuffle(!player.shuffle) } label: {
+                            Image(systemName: "shuffle")
+                                .font(.system(size: 18))
+                                .foregroundColor(player.shuffle ? T.blue : T.ink3)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { player.prev() } label: {
+                            Image(systemName: "backward.fill")
+                                .font(.system(size: 26))
+                                .foregroundColor(T.ink)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { player.toggle() } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(T.blue)
+                                    .frame(width: 72, height: 72)
+                                if player.isLoading {
+                                    ProgressView().tint(.white).scaleEffect(1.1)
+                                } else {
+                                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 26, weight: .semibold))
+                                        .foregroundColor(.white)
+                                        .offset(x: player.isPlaying ? 0 : 3)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { player.next() } label: {
+                            Image(systemName: "forward.fill")
+                                .font(.system(size: 26))
+                                .foregroundColor(T.ink)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button { player.cycleMode() } label: {
+                            Image(systemName: player.mode == .single ? "repeat.1" : "repeat")
+                                .font(.system(size: 18))
+                                .foregroundColor(player.mode == .order ? T.ink3 : T.blue)
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if let err = player.errorText {
+                        Text(err)
+                            .font(.system(size: 12))
+                            .foregroundColor(T.red)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                    }
+                } else {
+                    EmptyHint(text: "还没有在播放的曲目")
                 }
 
-                NavigationLink {
-                    KnowledgeView(trackId: t.id)
-                } label: {
-                    HStack { Spacer(); Text("查看这首作品的知识").foregroundColor(.ink); Spacer() }
-                        .padding(14).background(Color.white).cornerRadius(16)
-                }.padding(.horizontal, 26)
-            } else {
-                Text("先选一首曲目开始播放").foregroundColor(.sub)
+                Spacer()
             }
         }
-        .background(Color.appBg)
-        .navigationTitle("正在播放")
-        }
-    }
-
-    private func step(_ dir: Int) {
-        guard !store.queue.isEmpty else { return }
-        let ids = store.queue.compactMap { $0.id }
-        guard let idx = ids.firstIndex(of: store.currentTrack?.id ?? "") else { return }
-        let next = (idx + dir + ids.count) % ids.count
-        if let t = store.track(id: ids[next]) { store.play(t, queue: store.queue) }
     }
 }
