@@ -247,6 +247,7 @@ struct Catalog {
 
     func track(id: String?) -> Track? {
         guard let id else { return nil }
+        if let f = tracks.first(where: { $0.uid == id }) { return f }
         return tracks.first { $0.uid == "cat:\(id)" }
     }
 
