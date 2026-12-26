@@ -5,6 +5,7 @@ struct PlayerView: View {
     @State private var progress: Double = 0
 
     var body: some View {
+        NavigationStack {
         VStack(spacing: 20) {
             if let t = store.currentTrack {
                 RoundedRectangle(cornerRadius: 30)
@@ -61,6 +62,7 @@ struct PlayerView: View {
         }
         .background(Color.appBg)
         .navigationTitle("正在播放")
+        }
     }
 
     private func step(_ dir: Int) {
