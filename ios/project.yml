@@ -22,14 +22,6 @@ targets:
           - "Info.plist"
     info:
       path: MusicPlayer/Info.plist
-      properties:
-        CFBundleDisplayName: "不正经音乐"
-        UILaunchScreen:
-          UIImageName: ""
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
     settings:
       base:
         PRODUCT_NAME: MusicPlayer
@@ -37,12 +29,15 @@ targets:
         INFOPLIST_FILE: MusicPlayer/Info.plist
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
         CODE_SIGN_ENTITLEMENTS: ""
         ENABLE_BITCODE: "NO"
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
         SUPPORTS_MACCATALYST: "NO"
 
 schemes:
