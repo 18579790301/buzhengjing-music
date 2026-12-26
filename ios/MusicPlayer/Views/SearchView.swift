@@ -125,11 +125,11 @@ struct SearchView: View {
         Task {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard token == searchToken else { return }
-            await runOnline(t)
+            await runOnline(t, token: token)
         }
     }
 
-    private func runOnline(_ keyword: String) async {
+    private func runOnline(_ keyword: String, token: Int) async {
         async let kw = try? KuwoAPI.search(keyword, limit: 20)
         async let ne = try? NetEaseAPI.search(keyword, limit: 20)
         async let kg = try? KugouAPI.search(keyword, limit: 20)
