@@ -69,23 +69,26 @@ struct LearningRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 22))
-                .foregroundColor(iconColor)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(chapter.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(T.ink)
-                Text(chapter.desc)
-                    .font(.system(size: 11.5))
-                    .foregroundColor(T.ink2)
-                    .lineLimit(2)
+        NavigationLink(destination: ChapterDetailView(chapter: chapter)) {
+            HStack(spacing: 12) {
+                Image(systemName: icon)
+                    .font(.system(size: 22))
+                    .foregroundColor(iconColor)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(chapter.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(T.ink)
+                    Text(chapter.desc)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(T.ink2)
+                        .lineLimit(2)
+                }
+                Spacer()
             }
-            Spacer()
+            .padding(14)
+            .background(T.card)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .padding(14)
-        .background(T.card)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .buttonStyle(.plain)
     }
 }

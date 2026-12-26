@@ -183,6 +183,20 @@ struct LearningChapter: Identifiable, Codable, Hashable {
     var title: String
     var desc: String
     var state: String // done / doing / todo
+    var guide: String?
+    var points: [String]
+    var workIDs: [String]
+
+    init(id: String, title: String, desc: String, state: String,
+         guide: String? = nil, points: [String] = [], workIDs: [String] = []) {
+        self.id = id
+        self.title = title
+        self.desc = desc
+        self.state = state
+        self.guide = guide
+        self.points = points
+        self.workIDs = workIDs
+    }
 }
 
 // MARK: - 播放模式
