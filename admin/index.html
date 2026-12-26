@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>不正经音乐 · 后台管理</title>
+<style>
+:root{--blue:#0A84FF;--bg:#F2F2F7;--card:#fff;--ink:#1C1C1E;--sub:#8E8E93;--line:#E5E5EA;--red:#E0524A;--green:#30A46C;--amber:#FF9F0A}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+.topbar{background:#1C1C22;color:#fff;padding:0 24px;height:56px;display:flex;align-items:center;gap:28px}
+.topbar .logo{font-weight:800;font-size:16px}
+.tabs{display:flex;gap:4px;height:100%}
+.tabs button{background:0;border:0;color:#B9BCC7;padding:0 16px;font-size:14px;cursor:pointer;height:56px;border-bottom:2px solid transparent}
+.tabs button.on{color:#fff;border-bottom-color:var(--blue)}
+.wrap{max-width:1180px;margin:24px auto;padding:0 24px}
+.card{background:var(--card);border-radius:18px;padding:20px;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.toolbar input,.toolbar select{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:14px;background:#fff}
+.toolbar input{flex:1;min-width:180px}
+.btn{height:38px;padding:0 16px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-size:14px;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--sub);font-weight:600;font-size:12px}
+tr:hover td{background:#FAFAFC}
+.badge{display:inline-block;padding:3px 10px;border-radius:10px;font-size:12px}
+.b-s{background:#E8F0FE;color:var(--blue)}
+.b-ok{background:#E6F4EC;color:var(--green)}
+.b-off{background:#F2F2F7;color:var(--sub)}
+.b-risk{background:#FDECEB;color:var(--red)}
+.b-wait{background:#FFF4E0;color:var(--amber)}
+.ops{display:flex;gap:8px}
+.ops button{border:0;background:0;color:var(--blue);cursor:pointer;font-size:13px}
+.ops button.del{color:var(--red)}
+.muted{color:var(--sub);font-size:12px}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;z-index:50;overflow:auto}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:20px;width:720px;max-width:100%;padding:24px}
+.modal h3{font-size:17px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field.full{grid-column:1/3}
+.field label{font-size:12px;color:var(--sub)}
+.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit}
+.field textarea{resize:vertical}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+.section{font-size:13px;font-weight:700;margin:18px 0 10px;color:var(--ink)}
+.empty{text-align:center;color:var(--sub);padding:40px}
+.log{font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">不正经音乐 · 后台管理</div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<div class="wrap"><div class="card" id="main"></div></div>
+
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+
+<script>
+const API='/api';
+const $=s=>document.querySelector(s);
+const MODULES=[
+  {key:'tracks',label:'曲目'},
+  {key:'composers',label:'作曲家'},
+  {key:'instruments',label:'乐器'},
+  {key:'playlists',label:'歌单'},
+  {key:'knowledge',label:'知识文章'},
+  {key:'audit-logs',label:'审计日志'},
+];
+let state={mod:'tracks',q:'',zone:'',status:'',rows:[]};
+
+async function api(path,opt){const r=await fetch(API+path,opt);return r.json();}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+const STATUS_STYLE={'待版权审核':'b-wait','可上线':'b-ok','已下架':'b-off','版权争议中':'b-risk','待完善':'b-s'};
+function badge(s){const cls=STATUS_STYLE[s]||'b-off';return `<span class="badge ${cls}">${esc(s)||'—'}</span>`;}
+
+/* ---------- 模块切换 ---------- */
+function renderTabs(){
+  $('#tabs').innerHTML=MODULES.map(m=>`<button class="${state.mod===m.key?'on':''}" data-mod="${m.key}">${m.label}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{state.mod=b.dataset.mod;load();});
+}
+
+async function load(){
+  renderTabs();
+  if(state.mod==='audit-logs'){ return renderLogs(); }
+  const q=state.q?`&q=${encodeURIComponent(state.q)}`:'';
+  let rows=await api(`/${state.mod}?${state.zone?`zone=${state.zone}&`:''}${state.status?`status=${state.status}&`:''}${q}`);
+  state.rows=rows||[];
+  renderRows();
+}
+
+function toolbar(){
+  const zoneOpts=['',...new Set(state.rows.map(r=>r.zone).filter(Boolean))].map(z=>`<option value="${z}">${z||'全部板块'}</option>`).join('');
+  const statusOpts=['','待版权审核','可上线','已下架','版权争议中','待完善'].map(s=>`<option value="${s}">${s||'全部状态'}</option>`).join('');
+  return `<div class="toolbar">
+    <input placeholder="搜索曲名 / 作曲家 / 体裁…" value="${esc(state.q)}" id="q">
+    <select id="zone">${zoneOpts}</select>
+    <select id="status">${statusOpts}</select>
+    <button class="btn" id="add">新增${label()}</button>
+  </div>`;
+}
+function label(){return MODULES.find(m=>m.key===state.mod).label;}
+
+function renderRows(){
+  let html=toolbar();
+  if(state.mod==='tracks') html+=trackTable();
+  else if(state.mod==='composers') html+=composerTable();
+  else if(state.mod==='instruments') html+=instrumentTable();
+  else if(state.mod==='playlists') html+=playlistTable();
+  else if(state.mod==='knowledge') html+=knowledgeTable();
+  $('#main').innerHTML=html;
+  $('#q').oninput=e=>{state.q=e.target.value;debounceLoad();};
+  $('#zone').onchange=e=>{state.zone=e.target.value;load();};
+  $('#status').onchange=e=>{state.status=e.target.value;load();};
+  $('#add').onclick=()=>openForm(null);
+}
+let t;function debounceLoad(){clearTimeout(t);t=setTimeout(load,250);}
+
+/* ---------- 表格 ---------- */
+function trackTable(){
+  const rows=state.rows.map(r=>`<tr>
+    <td class="muted">${esc(r.id)}</td>
+    <td>${esc(r.title_cn)}</td>
+    <td>${esc(r.composer_name||r.composer_id||'—')}</td>
+    <td>${esc(r.zone)}</td><td>${esc(r.genre)}</td>
+    <td>${esc((r.instrument||[]).join('、'))}</td><td>${esc(r.difficulty)}</td>
+    <td>${badge(r.status)}</td>
+    <td class="ops">
+      <button data-edit="${r.id}">编辑</button>
+      <button data-off="${r.id}">${r.status==='已下架'?'上架':'下架'}</button>
+      <button class="del" data-del="${r.id}">删除</button>
+    </td></tr>`).join('');
+  return `<table><thead><tr><th>ID</th><th>曲名</th><th>作曲家</th><th>板块</th><th>体裁</th><th>乐器</th><th>难度</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows||'<tr><td colspan="9" class="empty">暂无数据</td></tr>'}</tbody></table>`;
+}
+function composerTable(){
+  const rows=state.rows.map(r=>`<tr>
+    <td>${esc(r.name)}</td><td>${esc(r.country)}</td><td>${esc(r.period)}</td>
+    <td>${esc(r.bio||'')}</td><td>${badge(r.status)}</td>
+    <td class="ops"><button data-edit="${r.id}">编辑</button><button class="del" data-del="${r.id}">删除</button></td></tr>`).join('');
+  return `<table><thead><tr><th>姓名</th><th>国家</th><th>时期</th><th>简介</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows||empty()}</tbody></table>`;
+}
+function instrumentTable(){
+  const rows=state.rows.map(r=>`<tr>
+    <td>${esc(r.name)}</td><td>${esc(r.family)}</td><td>${esc(r.timbre)}</td>
+    <td>${esc((r.related||[]).join('、'))}</td><td>${badge(r.status)}</td>
+    <td class="ops"><button data-edit="${r.id}">编辑</button><button class="del" data-del="${r.id}">删除</button></td></tr>`).join('');
+  return `<table><thead><tr><th>乐器</th><th>类别</th><th>音色特点</th><th>相关乐器</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows||empty()}</tbody></table>`;
+}
+function playlistTable(){
+  const rows=state.rows.map(r=>`<tr>
+    <td>${esc(r.name)}</td><td>${esc(r.desc)}</td><td>${esc((r.tracks||[]).length)} 首</td><td>${badge(r.status)}</td>
+    <td class="ops"><button data-edit="${r.id}">编辑</button><button class="del" data-del="${r.id}">删除</button></td></tr>`).join('');
+  return `<table><thead><tr><th>歌单</th><th>描述</th><th>曲目</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows||empty()}</tbody></table>`;
+}
+function knowledgeTable(){
+  const rows=state.rows.map(r=>`<tr>
+    <td>${esc(r.title)}</td><td>${esc(r.category)}</td><td class="log">${esc((r.body||'').slice(0,60))}</td><td>${badge(r.status)}</td>
+    <td class="ops"><button data-edit="${r.id}">编辑</button><button class="del" data-del="${r.id}">删除</button></td></tr>`).join('');
+  return `<table><thead><tr><th>标题</th><th>分类</th><th>摘要</th><th>状态</th><th>操作</th></tr></thead><tbody>${rows||empty()}</tbody></table>`;
+}
+function empty(){return '<tr><td colspan="6" class="empty">暂无数据</td></tr>';}
+
+async function renderLogs(){
+  const rows=await api('/audit-logs?limit=100');
+  $('#main').innerHTML=`<table><thead><tr><th>时间</th><th>操作</th><th>对象</th><th>ID</th><th>备注</th><th>操作人</th></tr></thead><tbody>${(rows||[]).map(r=>`<tr><td class="muted">${esc(r.created_at)}</td><td>${esc(r.action)}</td><td>${esc(r.target_type)}</td><td>${esc(r.target_id)}</td><td>${esc(r.note)}</td><td>${esc(r.operator)}</td></tr>`).join('')||empty()}</tbody></table>`;
+}
+
+/* 行内操作委托 */
+$('#main').addEventListener('click',async e=>{
+  const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]'),of=e.target.closest('[data-off]');
+  if(ed){ openForm(ed.dataset.edit); }
+  else if(dl){ if(confirm('确认删除？')){ await api(`/${state.mod}/${dl.dataset.del}`,{method:'DELETE'}); load(); } }
+  else if(of){ const id=of.dataset.off; const cur=state.rows.find(x=>x.id===id); const next=cur.status==='已下架'?'可上线':'已下架'; await api(`/tracks/${id}/status?status=${encodeURIComponent(next)}`,{method:'PATCH'}); load(); }
+});
+
+/* ---------- 表单 ---------- */
+const composersCache={};
+async function getComposers(){ if(!Object.keys(composersCache).length){ const c=await api('/composers'); c.forEach(x=>composersCache[x.id]=x.name); } return composersCache; }
+
+async function openForm(id){
+  let rec=null;
+  if(id){ rec=(await api(`/${state.mod}/${id}`)); }
+  const comps=await getComposers();
+  let body='';
+  if(state.mod==='tracks') body=trackForm(rec,comps);
+  else if(state.mod==='composers') body=composerForm(rec);
+  else if(state.mod==='instruments') body=instrumentForm(rec);
+  else if(state.mod==='playlists') body=playlistForm(rec);
+  else body=knowledgeForm(rec);
+  $('#modal').innerHTML=`<h3>${id?'编辑':'新增'}${label()}</h3>${body}
+    <div class="modal-foot"><button class="btn ghost" id="cancel">取消</button><button class="btn" id="save">保存</button></div>`;
+  $('#mask').classList.add('on');
+  $('#cancel').onclick=()=>$('#mask').classList.remove('on');
+  $('#save').onclick=()=>save(id);
+}
+
+function f(k,v,ph=''){return `<div class="field"><label>${k}</label><input name="${k}" value="${esc(v??'')}" placeholder="${ph}"></div>`;}
+function trackForm(r,comps){
+  const sel=Object.entries(comps).map(([id,n])=>`<option value="${id}" ${r&&r.composer_id===id?'selected':''}>${esc(n)}</option>`).join('');
+  return `<div class="grid">
+    <div class="field full"><label>曲名 *</label><input name="title_cn" value="${esc(r?.title_cn||'')}"></div>
+    ${f('title_original','外文原名 / 传统曲名')}${f('country','国家 / 地区')}
+    <div class="field"><label>作曲家</label><select name="composer_id"><option value="">—</option>${sel}</select></div>
+    ${f('period','风格时期')}${f('genre','体裁')}${f('performance_form','演奏形式')}${f('key','调性 / 调式')}
+    ${f('duration_seconds','时长（秒）','200')}${f('difficulty','难度：入门级 / 进阶级 / 深度赏析级')}
+    <div class="field"><label>板块</label><select name="zone"><option value="classical" ${r?.zone==='classical'?'selected':''}>西方古典</option><option value="folk" ${r?.zone==='folk'?'selected':''}>中国民乐</option><option value="fusion" ${r?.zone==='fusion'?'selected':''}>中西融合</option></select></div>
+    ${f('fusion_type','融合类型')}
+    <div class="field full"><label>乐器（顿号分隔）</label><input name="instrument" value="${esc((r?.instrument||[]).join('、'))}"></div>
+    <div class="field full"><label>情绪（顿号分隔）</label><input name="mood" value="${esc((r?.mood||[]).join('、'))}"></div>
+    <div class="field full"><label>场景（顿号分隔）</label><input name="scene" value="${esc((r?.scene||[]).join('、'))}"></div>
+    <div class="section full">音频与版权</div>
+    ${f('audio_url','音频直链')}${f('audio_source','音源来源')}${f('license_type','授权类型')}${f('license_proof','授权证明 / 链接')}
+    <div class="field"><label><input type="checkbox" name="allow_commercial" ${r?.allow_commercial?'checked':''}> 允许商用</label></div>
+    <div class="field"><label><input type="checkbox" name="require_attribution" ${r?.require_attribution?'checked':''}> 需要署名</label></div>
+    <div class="field full"><label>版权备注</label><textarea name="license_note" rows="2">${esc(r?.license_note||'')}</textarea></div>
+    <div class="section full">知识内容</div>
+    <div class="field full"><label>作品简介</label><textarea name="summary" rows="2">${esc(r?.summary||'')}</textarea></div>
+    <div class="field full"><label>创作背景</label><textarea name="background" rows="2">${esc(r?.background||'')}</textarea></div>
+    <div class="field full"><label>聆听点（每行一条）</label><textarea name="listening_points" rows="3">${esc((r?.listening_points||[]).join('\n'))}</textarea></div>
+    ${f('music_theory','乐理说明')}${f('related','关联曲目 ID（顿号分隔）')}
+    <div class="field"><label>状态</label><select name="status">${['待版权审核','可上线','已下架','版权争议中','待完善'].map(s=>`<option ${r?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+  </div>`;
+}
+function composerForm(r){return `<div class="grid">
+  ${f('name','姓名 *')}${f('birth_year','生年')}${f('death_year','卒年')}${f('country','国家 / 地区')}
+  ${f('period','时期 / 流派')}
+  <div class="field full"><label>简介</label><textarea name="bio" rows="3">${esc(r?.bio||'')}</textarea></div>
+  <div class="field"><label>状态</label><select name="status">${['可上线','待完善','已下架'].map(s=>`<option ${r?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+</div>`;}
+function instrumentForm(r){return `<div class="grid">
+  ${f('name','乐器名 *')}${f('family','类别')}
+  <div class="field full"><label>音色与演奏特点</label><textarea name="timbre" rows="2">${esc(r?.timbre||'')}</textarea></div>
+  ${f('works_intro','常见作品')}
+  <div class="field full"><label>相关乐器（顿号分隔 ID）</label><input name="related" value="${esc((r?.related||[]).join('、'))}"></div>
+  <div class="field"><label>状态</label><select name="status">${['可上线','待完善','已下架'].map(s=>`<option ${r?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+</div>`;}
+function playlistForm(r){return `<div class="grid">
+  ${f('name','歌单名 *')}${f('cover','封面标识 c1–c6')}
+  <div class="field full"><label>描述</label><input name="desc" value="${esc(r?.desc||'')}"></div>
+  <div class="field full"><label>曲目 ID（顿号分隔）</label><input name="tracks" value="${esc((r?.tracks||[]).join('、'))}"></div>
+  <div class="field"><label>状态</label><select name="status">${['可上线','待完善','已下架'].map(s=>`<option ${r?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+</div>`;}
+function knowledgeForm(r){return `<div class="grid">
+  ${f('title','标题 *')}${f('category','分类')}
+  <div class="field full"><label>正文</label><textarea name="body" rows="4">${esc(r?.body||'')}</textarea></div>
+  ${f('related_track_id','关联曲目 ID')}
+  <div class="field"><label>状态</label><select name="status">${['可上线','待完善','已下架'].map(s=>`<option ${r?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+</div>`;}
+
+function val(name){const el=document.querySelector(`[name="${name}"]`);return el?el.value.trim():'';}
+function splitList(s){return s.split(/[、,，]/).map(x=>x.trim()).filter(Boolean);}
+
+async function save(id){
+  const body={};
+  new FormData(document.querySelector('#modal form')||document.createElement('form'));
+  document.querySelectorAll('#modal [name]').forEach(el=>{
+    let v=el.type==='checkbox'?el.checked:el.value; body[el.name]=v;
+  });
+  if(state.mod==='tracks'){
+    body.instrument=splitList(body.instrument); body.mood=splitList(body.mood); body.scene=splitList(body.scene);
+    body.listening_points=document.querySelector('[name=listening_points]').value.split('\n').map(x=>x.trim()).filter(Boolean);
+    body.related=splitList(body.related);
+    body.duration_seconds=Number(body.duration_seconds)||null;
+    body.allow_commercial=!!body.allow_commercial; body.require_attribution=!!body.require_attribution;
+  }
+  if(state.mod==='instruments') body.related=splitList(body.related);
+  if(state.mod==='playlists') body.tracks=splitList(body.tracks);
+  const opt={method:id?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  const res=await api(`/${state.mod}${id?'/'+id:''}`,opt);
+  if(res.ok){$('#mask').classList.remove('on');load();} else alert('保存失败：'+(res.detail||''));
+}
+
+load();
+</script>
+</body>
+</html>

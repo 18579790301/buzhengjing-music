@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+server/app/data/*.db
+.venv/
+venv/
+
+# Xcode / XcodeGen
+ios/build/
+ios/MusicPlayer.xcodeproj/
+ios/MusicPlayer.xcworkspace/
+*.xcarchive/
+DerivedData/
+
+# macOS
+.DS_Store
