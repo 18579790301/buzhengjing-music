@@ -28,7 +28,7 @@ buzhengjing-music/
 │   │   └── models.py           # Pydantic 入参模型
 │   └── run.py
 ├── admin/                      # 后台内容管理 Web（曲目 / 作曲家 / 乐器 / 歌单 / 知识 / 审计）
-└── .github/workflows/ios-build.yml   # 云端编译未签名 IPA
+└── codemagic.yaml              # Codemagic 云端 Mac 编译未签名 IPA
 ```
 
 ## 本地开发
@@ -47,7 +47,7 @@ python run.py
 
 ### 2. 运行 iOS App
 
-需要 macOS + Xcode，或使用仓库内的 GitHub Actions 云端编译。
+需要 macOS + Xcode，或使用 Codemagic 云端 Mac 编译。
 
 ```bash
 cd ios
@@ -60,13 +60,13 @@ xcodegen generate
 
 ## 出包流程
 
-`.github/workflows/ios-build.yml` 在推送到 `main` 或手动触发后：
+`codemagic.yaml` 在 Codemagic 云端 Mac mini M2 上构建（关联本仓库、选 `ios-unsigned` 工作流，push 到 `main` 自动触发或手动发起）：
 
 1. 安装 XcodeGen 并生成工程；
 2. `xcodebuild archive` 以 `CODE_SIGNING_ALLOWED=NO` 编译；
-3. 打包为未签名 IPA，作为 artifact 上传。
+3. 打包为未签名 IPA，作为构建产物下载。
 
-下载 artifact 中的 `MusicPlayer-unsigned.ipa`，用自己的开发者证书 / 描述文件重签后安装（Sideloadly、爱思助手或 Xcode 设备安装均可）。签名由使用方完成；免费账号签名有效期 7 天，付费开发者账号一年。
+下载产物中的 `MusicPlayer-unsigned.ipa`，用自己的开发者证书 / 描述文件重签后安装（Sideloadly、爱思助手或 Xcode 设备安装均可）。签名由使用方完成；免费账号签名有效期 7 天，付费开发者账号一年。
 
 ## 内容与版权待办
 
