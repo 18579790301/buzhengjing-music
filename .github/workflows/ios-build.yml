@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +22,7 @@ jobs:
         working-directory: ios
         run: |
           xcodebuild archive \
+            -project MusicPlayer.xcodeproj \
             -scheme MusicPlayer \
             -archivePath build/MusicPlayer.xcarchive \
             -configuration Release \
