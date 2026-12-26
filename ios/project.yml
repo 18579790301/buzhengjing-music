@@ -20,8 +20,6 @@ targets:
       - path: MusicPlayer
         excludes:
           - "Info.plist"
-    info:
-      path: MusicPlayer/Info.plist
     settings:
       base:
         PRODUCT_NAME: MusicPlayer
